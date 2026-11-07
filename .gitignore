@@ -1,0 +1,5 @@
+node_modules/
+__pycache__/
+.env
+results/raw_logs/*
+!results/raw_logs/.gitkeep
