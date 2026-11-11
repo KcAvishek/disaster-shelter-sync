@@ -1,0 +1,214 @@
+DISASTER SHELTER SYNC FEMA DATASET INFORMATION ========================
+
+Project: Comparing Last-Write-Wins and Field-Level Merge Synchronisation
+for Disaster Shelter Reports
+
+Purpose of this file
+
+This document describes the FEMA Open Shelters dataset prepared for the
+Disaster Shelter Sync prototype. It records the source, dataset size,
+columns, key observations, and known limitations so the dataset can be
+understood and reproduced.
+
+1. DATA SOURCE
+
+Dataset: FEMA Open Shelters Source: FEMA National Shelter System GIS
+Service:
+https://gis.fema.gov/arcgis/rest/services/NSS/FEMA_NSS/FeatureServer/0/query
+
+The downloaded source is an Esri JSON response. Shelter records are
+stored inside the “features” array, with each record’s data inside an
+“attributes” object.
+
+The source file is stored in: Data preparation folder:
+original/fema_open_shelters.json
+
+2. DATASET SIZE
+
+Original FEMA snapshot: - Rows / shelter records: 13 - Columns / source
+fields: 72
+
+Cleaned dataset: - Rows / shelter records: 13 - Columns / source fields:
+72 - Exact duplicate rows removed: 0 - Duplicate shelter IDs: 0 - Unique
+shelter IDs: 13
+
+Implementation dataset: - File: fema_shelters_implementation.csv - Rows
+/ shelter records: 13 - Columns: 30 - Unique shelter IDs: 13 - Duplicate
+shelter IDs: 0
+
+The implementation CSV is a selected subset of useful fields plus
+derived columns prepared for the prototype. It is not the full original
+FEMA schema.
+
+3. IMPLEMENTATION CSV COLUMNS (30)
+
+1.  shelter_id
+2.  shelter_name
+3.  address_1
+4.  city
+5.  county_parish
+6.  state
+7.  zip
+8.  shelter_status_code
+9.  shelter_open_date
+10. reporting_period
+11. general_population
+12. medical_needs_population
+13. other_population
+14. total_population
+15. pet_population
+16. evacuation_capacity
+17. post_impact_capacity
+18. latitude
+19. longitude
+20. facility_type
+21. incident_id
+22. incident_name
+23. incident_code
+24. org_organization_id
+25. org_organization_name
+26. data_source_id
+27. shelter_open_date_utc
+28. coordinate_source
+29. geox
+30. geoy
+
+Field notes: - shelter_id: FEMA shelter identifier. - shelter_name: Name
+of the shelter facility. - address_1, city, county_parish, state, zip:
+Location/address details supplied by FEMA. - shelter_status_code:
+Shelter status in the source snapshot. - shelter_open_date: Source
+opening date/time value. - shelter_open_date_utc: Derived UTC datetime
+converted from the source shelter_open_date value, which is stored as
+Unix milliseconds. - reporting_period: Reporting period, where
+supplied. - general_population, medical_needs_population,
+other_population, total_population, pet_population: Population-related
+source fields. - evacuation_capacity, post_impact_capacity:
+Capacity-related source fields. - latitude, longitude: Coordinates used
+by the implementation dataset. - geox, geoy: Original FEMA X/Y
+coordinate fields retained in the CSV. - coordinate_source: Records
+which FEMA coordinate fields were used to populate latitude and
+longitude. - facility_type, incident fields, organisation fields and
+data_source_id: Additional source context.
+
+4. SHELTER RECORDS INCLUDED
+
+The implementation dataset contains these 13 shelter records:
+
+-   368579 - Cibecue Elementary School (Arizona)
+-   368580 - McGee Park (New Mexico)
+-   368604 - Acoma Community Center (New Mexico)
+-   368603 - Leguna Middle School (New Mexico)
+-   368609 - Shiprock Fairgrounds (New Mexico)
+-   135038 - Okeechobee Civic Center (Florida)
+-   368614 - Camp Verde Town Gym (Arizona)
+-   368615 - Fannin County Recreation Department (Georgia)
+-   368610 - The Church of Jesus Christ of Latter-Day Saints (New
+    Mexico)
+-   368605 - First Baptist Church (New Mexico)
+-   368613 - Whiteriver Unified District 20 (Arizona)
+-   368607 - Nenahnezad Chapter (New Mexico)
+-   368602 - Parker Memorial Missionary Baptist Church (Florida)
+
+5. DATA CLEANING AND VALIDATION
+
+The preparation process: - Loaded the FEMA Esri JSON response. -
+Extracted the attributes from each feature. - Standardised column names
+to lowercase snake_case. - Converted blank strings to missing values. -
+Checked for exact duplicate records and duplicate shelter IDs. -
+Inspected numeric fields and date values. - Reviewed missing-value
+counts. - Selected implementation fields. - Exported cleaned JSON and
+CSV files. - Validated the saved implementation CSV by loading it again.
+
+Final implementation CSV validation: - 13 records loaded from the saved
+file. - 13 unique shelter IDs. - 0 duplicate shelter IDs. - 0 missing
+shelter IDs. - 0 missing shelter names. - 0 missing states. - 0 missing
+latitudes. - 0 missing longitudes.
+
+6. COORDINATES
+
+The original latitude and longitude fields were populated for only one
+record. FEMA’s geox and geoy fields contained coordinate-like values for
+all 13 records.
+
+For the implementation CSV: - 1 record uses the supplied FEMA latitude
+and longitude fields. - 12 records use geoy as latitude and geox as
+longitude. - All 13 records have latitude and longitude after this
+fallback mapping. - The original geox and geoy fields are retained. -
+coordinate_source records which source was used.
+
+The coordinate mapping is based on the observed coordinate ranges and
+comparison with the one record that has supplied latitude/longitude
+values. The source values have been preserved; the mapping should not be
+described as independently surveyed or field-verified coordinates.
+
+Coordinate ranges in the implementation dataset: - Latitude: 27.2593076
+to 36.81612 - Longitude: -111.8554483 to -80.7899452
+
+7. KNOWN DATA QUALITY LIMITATIONS
+
+This is a small snapshot containing only 13 records. It is not a
+representative sample of all US shelters.
+
+The original 72-column source dataset contains: - 28 columns with no
+values in this snapshot. - 44 columns with at least one value. - 607
+missing cells out of 936 total cells (approximately 64.85%).
+
+Important missing values in the implementation dataset: -
+medical_needs_population: 12 missing - other_population: 12 missing -
+pet_population: 12 missing - evacuation_capacity: 12 missing -
+post_impact_capacity: 12 missing - reporting_period: 1 missing -
+incident_name: 1 missing - incident_code: 1 missing
+
+Other limitations: - Capacity values are missing for most records.
+Missing capacity must not be replaced with population counts. - The
+source snapshot does not provide a verified record-update timestamp. -
+shelter_open_date is the shelter opening date/time, not a record’s
+last-modified timestamp. - general_population and total_population have
+the same values in all 13 records in this snapshot. - The Parker
+Memorial Missionary Baptist Church record has suspicious address/city
+values in the source: address_1 contains “32926” and city contains “4101
+Melvin Chatman Way”. These original values were not silently
+corrected. - Missing values are preserved rather than invented or filled
+with unsupported assumptions.
+
+8. RELEVANCE TO THE SYNCHRONISATION PROTOTYPE
+
+The FEMA implementation CSV is used as baseline shelter data for the
+prototype. It provides real-world shelter names, locations, status and
+population-related fields where available.
+
+The main dissertation work is not the cleaning of this dataset. The main
+work is implementing and comparing: 1. Last-Write-Wins (LWW)
+synchronisation. 2. Field-Level Merge synchronisation.
+
+Controlled client updates, conflicting edits, network conditions and
+expected ground-truth states must be generated separately for repeatable
+experiments. The FEMA snapshot does not contain historical conflicting
+updates and must not be presented as if it does.
+
+The same controlled input scenarios should be tested with both
+synchronisation algorithms. Missing source values should remain missing
+unless a clearly documented experimental value is introduced separately.
+
+9. FILES CREATED DURING DATA PREPARATION
+
+original/ - fema_open_shelters.json
+
+cleaned/ - fema_shelters_cleaned.json - fema_shelters_cleaned.csv -
+fema_shelters_implementation.csv
+
+reports/ - data_quality_report.csv - cleaning_summary.json -
+implementation_data_quality_summary.json
+
+notebooks/ - fema_data_cleaning.ipynb
+
+10. REPRODUCIBILITY NOTE
+
+The original downloaded JSON file should be retained unchanged. The
+cleaning notebook documents the processing steps. The implementation CSV
+and reports are derived outputs.
+
+The documentation timestamp records when the data-quality summary was
+generated; it is not the FEMA dataset retrieval timestamp.
+
+End of document.

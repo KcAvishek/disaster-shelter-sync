@@ -1,0 +1,11 @@
+{
+    "source_file": "fema_open_shelters.json",
+    "retrieved_or_processed_at_utc": "2026-11-11T15:02:50.823849+00:00",
+    "original_rows": 13,
+    "cleaned_rows": 13,
+    "columns": 72,
+    "exact_duplicates_removed": 0,
+    "identical_duplicate_ids_removed": 0,
+    "conflicting_duplicate_ids_flagged": 0,
+    "missing_values": 607
+}

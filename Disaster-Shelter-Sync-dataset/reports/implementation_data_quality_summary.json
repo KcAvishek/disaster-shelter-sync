@@ -1,0 +1,39 @@
+{
+    "dataset_name": "FEMA Open Shelters",
+    "source": "FEMA National Shelter System GIS",
+    "source_url": "https://gis.fema.gov/arcgis/rest/services/NSS/FEMA_NSS/FeatureServer/0/query",
+    "documentation_generated_at_utc": "2026-11-11T15:19:47.983886+00:00",
+    "implementation_file": "fema_shelters_implementation.csv",
+    "total_records": 13,
+    "total_columns": 30,
+    "unique_shelter_ids": 13,
+    "duplicate_shelter_ids": 0,
+    "missing_latitude": 0,
+    "missing_longitude": 0,
+    "coordinate_sources": {
+        "FEMA_geox_geoy": 12,
+        "FEMA_latitude_longitude": 1
+    },
+    "remaining_missing_values": {
+        "reporting_period": 1,
+        "medical_needs_population": 12,
+        "other_population": 12,
+        "pet_population": 12,
+        "evacuation_capacity": 12,
+        "post_impact_capacity": 12,
+        "incident_name": 1,
+        "incident_code": 1
+    },
+    "known_data_quality_limitations": [
+        "The source snapshot contains only 13 shelter records.",
+        "Evacuation and post-impact capacity are missing for most records.",
+        "The source does not provide a verified record-update timestamp.",
+        "Shelter opening dates must not be treated as record-update timestamps.",
+        "Several optional population fields are missing.",
+        "The Parker Memorial record has suspicious address and city values; original values are preserved.",
+        "Some source columns are completely empty.",
+        "The dataset represents a source snapshot, not a historical record of shelter changes."
+    ],
+    "coordinate_note": "Missing latitude and longitude values were filled using FEMA geoy and geox respectively. Original coordinate values and coordinate_source are preserved.",
+    "research_use": "Use as baseline shelter data. Generate controlled synthetic updates and ground-truth states separately for synchronisation experiments."
+}
