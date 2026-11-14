@@ -96,3 +96,45 @@ tieState = mergeFieldUpdates(tieState, tieA);
 
 console.log('Final water value:', tieState.values.available_water);
 console.log('Winning metadata:', tieState.metadata.available_water);
+
+
+
+console.log('\n--- Clock-skew experiment ---');
+
+let skewState = {
+    values: {
+        occupied_population: 50
+    },
+    metadata: {}
+};
+
+// Client A updated later in real time,
+// but its clock is 10 minutes slow.
+const skewA = {
+    clientId: 'ClientA',
+    clientUpdatedAt: '2026-11-13T10:00:00Z',
+    changedFields: {
+        occupied_population: 65
+    }
+};
+
+// Client B updated earlier in real time,
+// but its recorded timestamp is later.
+const skewB = {
+    clientId: 'ClientB',
+    clientUpdatedAt: '2026-11-13T10:05:00Z',
+    changedFields: {
+        occupied_population: 50
+    }
+};
+
+skewState = mergeFieldUpdates(skewState, skewA);
+skewState = mergeFieldUpdates(skewState, skewB);
+
+console.log('Actual latest update: ClientA (10:10 real time)');
+console.log('Client A recorded time: 10:00');
+console.log('Client B recorded time: 10:05');
+console.log('Field-level merge selected value:', 
+    skewState.values.occupied_population);
+console.log('Winning metadata:', 
+    skewState.metadata.occupied_population);
