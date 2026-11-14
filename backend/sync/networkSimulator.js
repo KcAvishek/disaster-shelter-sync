@@ -2,12 +2,30 @@
 const wait = (milliseconds) =>
     new Promise(resolve => setTimeout(resolve, milliseconds));
 
+// Simulate one transmission attempt.
+async function transmitUpdate(update, connected, delay) {
+    await wait(delay);
+
+    if (!connected) {
+        return {
+            delivered: false,
+            update: null
+        };
+    }
+
+    return {
+        delivered: true,
+        update
+    };
+}
+
 async function simulateNetwork(updates, networkProfile) {
     if (!Array.isArray(updates) || updates.length === 0) {
         throw new Error('A non-empty updates array is required.');
     }
 
     const deliveredUpdates = [];
+
     let simulatedNetworkLatencyMs = 0;
     let queuedUpdates = 0;
     let reconnectDelayMs = 0;
@@ -15,60 +33,89 @@ async function simulateNetwork(updates, networkProfile) {
     let retryAttempts = 0;
 
     if (networkProfile === 'STABLE') {
-        for (const update of updates) {
-            const delay = 20;
 
-            await wait(delay);
-            simulatedNetworkLatencyMs += delay;
-            deliveredUpdates.push(update);
+        for (const update of updates) {
+            const result = await transmitUpdate(update, true, 20);
+
+            simulatedNetworkLatencyMs += 20;
+
+            if (result.delivered) {
+                deliveredUpdates.push(result.update);
+            }
         }
 
     } else if (networkProfile === 'INTERMITTENT') {
+
         for (let i = 0; i < updates.length; i++) {
-            // Simulate an interruption on every second update.
+            const update = updates[i];
+
+            // Simulate a failed first attempt on every second update.
             if ((i + 1) % 2 === 0) {
-                interruptedUpdates++;
 
-                // First delivery attempt fails during the outage.
-                const outageDelay = 700;
-                await wait(outageDelay);
-                simulatedNetworkLatencyMs += outageDelay;
+                const failedAttempt = await transmitUpdate(
+                    update,
+                    false,
+                    700
+                );
 
-                // Retry after the connection becomes available.
-                retryAttempts++;
+                simulatedNetworkLatencyMs += 700;
 
-                const retryDelay = 100;
-                await wait(retryDelay);
-                simulatedNetworkLatencyMs += retryDelay;
+                if (!failedAttempt.delivered) {
+                    interruptedUpdates++;
+                    retryAttempts++;
 
-                deliveredUpdates.push(updates[i]);
+                    // Retry after simulated network recovery.
+                    const retryResult = await transmitUpdate(
+                        update,
+                        true,
+                        100
+                    );
+
+                    simulatedNetworkLatencyMs += 100;
+
+                    if (retryResult.delivered) {
+                        deliveredUpdates.push(retryResult.update);
+                    }
+                }
 
             } else {
-                const delay = 100;
+                const result = await transmitUpdate(
+                    update,
+                    true,
+                    100
+                );
 
-                await wait(delay);
-                simulatedNetworkLatencyMs += delay;
-                deliveredUpdates.push(updates[i]);
+                simulatedNetworkLatencyMs += 100;
+
+                if (result.delivered) {
+                    deliveredUpdates.push(result.update);
+                }
             }
         }
 
     } else if (networkProfile === 'OFFLINE_RECONNECT') {
-        // Updates wait in a temporary in-memory queue.
-        queuedUpdates = updates.length;
+
+        // Temporary in-memory queue while the client is offline.
+        const offlineQueue = [...updates];
+
+        queuedUpdates = offlineQueue.length;
 
         reconnectDelayMs = 1000;
         await wait(reconnectDelayMs);
+
         simulatedNetworkLatencyMs += reconnectDelayMs;
 
-        for (const update of updates) {
-            const delay = 20;
+        // Deliver queued updates after reconnection.
+        for (const update of offlineQueue) {
+            const result = await transmitUpdate(update, true, 20);
 
-            await wait(delay);
-            simulatedNetworkLatencyMs += delay;
-            deliveredUpdates.push(update);
+            simulatedNetworkLatencyMs += 20;
+
+            if (result.delivered) {
+                deliveredUpdates.push(result.update);
+                queuedUpdates--;
+            }
         }
-
-        queuedUpdates = 0;
 
     } else {
         throw new Error('Unsupported network profile.');
