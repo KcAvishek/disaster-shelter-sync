@@ -1,6 +1,8 @@
 
+const assert = require('node:assert/strict');
 const { mergeFieldUpdates } = require('./fieldMerge');
 
+// Test 1: Independent field updates must both be preserved.
 let currentState = {
     values: {
         occupied_population: 50,
@@ -13,128 +15,117 @@ let currentState = {
 const clientA = {
     clientId: 'ClientA',
     clientUpdatedAt: '2026-11-13T10:05:00Z',
-    changedFields: {
-        occupied_population: 65
-    }
+    changedFields: { occupied_population: 65 }
 };
 
 const clientB = {
     clientId: 'ClientB',
     clientUpdatedAt: '2026-11-13T10:07:00Z',
-    changedFields: {
-        available_food: 150
-    }
+    changedFields: { available_food: 150 }
 };
 
 currentState = mergeFieldUpdates(currentState, clientA);
 currentState = mergeFieldUpdates(currentState, clientB);
 
-console.log('Final shelter state:', currentState.values);
-console.log('Field metadata:', currentState.metadata);
+assert.equal(currentState.values.occupied_population, 65);
+assert.equal(currentState.values.available_food, 150);
+assert.equal(currentState.values.available_water, 300);
 
+console.log('Test 1 PASSED: Independent field updates are preserved.');
 
-console.log('\n--- Same-field conflict test ---');
-
+// Test 2: Later timestamp wins a same-field conflict.
 let conflictState = {
-    values: {
-        occupied_population: 50
-    },
+    values: { occupied_population: 50 },
     metadata: {}
 };
 
 const conflictA = {
     clientId: 'ClientA',
     clientUpdatedAt: '2026-11-13T10:05:00Z',
-    changedFields: {
-        occupied_population: 65
-    }
+    changedFields: { occupied_population: 65 }
 };
 
 const conflictB = {
     clientId: 'ClientB',
     clientUpdatedAt: '2026-11-13T10:07:00Z',
-    changedFields: {
-        occupied_population: 80
-    }
+    changedFields: { occupied_population: 80 }
 };
 
 conflictState = mergeFieldUpdates(conflictState, conflictA);
 conflictState = mergeFieldUpdates(conflictState, conflictB);
 
-console.log('Final conflicting value:', conflictState.values.occupied_population);
-console.log('Winning metadata:', conflictState.metadata.occupied_population);
+assert.equal(conflictState.values.occupied_population, 80);
+assert.equal(
+    conflictState.metadata.occupied_population.clientId,
+    'ClientB'
+);
 
+console.log('Test 2 PASSED: Later timestamp wins same-field conflict.');
 
-
-console.log('\n--- Equal-timestamp conflict test ---');
-
+// Test 3: Equal timestamps use alphabetical client ID tie-break.
 let tieState = {
-    values: {
-        available_water: 300
-    },
+    values: { available_water: 300 },
     metadata: {}
 };
 
 const tieA = {
     clientId: 'ClientA',
     clientUpdatedAt: '2026-11-13T10:10:00Z',
-    changedFields: {
-        available_water: 400
-    }
+    changedFields: { available_water: 400 }
 };
 
 const tieB = {
     clientId: 'ClientB',
     clientUpdatedAt: '2026-11-13T10:10:00Z',
-    changedFields: {
-        available_water: 500
-    }
+    changedFields: { available_water: 500 }
 };
 
 tieState = mergeFieldUpdates(tieState, tieB);
 tieState = mergeFieldUpdates(tieState, tieA);
 
-console.log('Final water value:', tieState.values.available_water);
-console.log('Winning metadata:', tieState.metadata.available_water);
+assert.equal(tieState.values.available_water, 400);
+assert.equal(
+    tieState.metadata.available_water.clientId,
+    'ClientA'
+);
 
+console.log('Test 3 PASSED: Equal timestamps use client ID tie-break.');
 
-
-console.log('\n--- Clock-skew experiment ---');
-
+// Test 4: Clock skew can cause the wrong update to win.
 let skewState = {
-    values: {
-        occupied_population: 50
-    },
+    values: { occupied_population: 50 },
     metadata: {}
 };
 
-// Client A updated later in real time,
-// but its clock is 10 minutes slow.
 const skewA = {
     clientId: 'ClientA',
     clientUpdatedAt: '2026-11-13T10:00:00Z',
-    changedFields: {
-        occupied_population: 65
-    }
+    changedFields: { occupied_population: 65 }
 };
 
-// Client B updated earlier in real time,
-// but its recorded timestamp is later.
 const skewB = {
     clientId: 'ClientB',
     clientUpdatedAt: '2026-11-13T10:05:00Z',
-    changedFields: {
-        occupied_population: 50
-    }
+    changedFields: { occupied_population: 50 }
 };
 
 skewState = mergeFieldUpdates(skewState, skewA);
 skewState = mergeFieldUpdates(skewState, skewB);
 
-console.log('Actual latest update: ClientA (10:10 real time)');
-console.log('Client A recorded time: 10:00');
-console.log('Client B recorded time: 10:05');
-console.log('Field-level merge selected value:', 
-    skewState.values.occupied_population);
-console.log('Winning metadata:', 
-    skewState.metadata.occupied_population);
+assert.equal(skewState.values.occupied_population, 50);
+assert.equal(
+    skewState.metadata.occupied_population.clientId,
+    'ClientB'
+);
+
+console.log('Test 4 PASSED: Clock skew produces the expected incorrect winner.');
+
+// Test 5: Missing update must be rejected.
+assert.throws(
+    () => mergeFieldUpdates(null, clientA),
+    /Both states are required/
+);
+
+console.log('Test 5 PASSED: Missing states are rejected.');
+
+console.log('\nALL FIELD-LEVEL MERGE TESTS PASSED.');

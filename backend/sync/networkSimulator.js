@@ -19,7 +19,7 @@ async function transmitUpdate(update, connected, delay) {
     };
 }
 
-async function simulateNetwork(updates, networkProfile) {
+async function simulateNetwork(updates, networkProfile, options = {}) {
     if (!Array.isArray(updates) || updates.length === 0) {
         throw new Error('A non-empty updates array is required.');
     }
@@ -49,13 +49,9 @@ async function simulateNetwork(updates, networkProfile) {
         for (let i = 0; i < updates.length; i++) {
             const update = updates[i];
 
-            // Simulate a failed first attempt on every second update.
             if ((i + 1) % 2 === 0) {
-
                 const failedAttempt = await transmitUpdate(
-                    update,
-                    false,
-                    700
+                    update, false, 700
                 );
 
                 simulatedNetworkLatencyMs += 700;
@@ -64,11 +60,8 @@ async function simulateNetwork(updates, networkProfile) {
                     interruptedUpdates++;
                     retryAttempts++;
 
-                    // Retry after simulated network recovery.
                     const retryResult = await transmitUpdate(
-                        update,
-                        true,
-                        100
+                        update, true, 100
                     );
 
                     simulatedNetworkLatencyMs += 100;
@@ -80,9 +73,7 @@ async function simulateNetwork(updates, networkProfile) {
 
             } else {
                 const result = await transmitUpdate(
-                    update,
-                    true,
-                    100
+                    update, true, 100
                 );
 
                 simulatedNetworkLatencyMs += 100;
@@ -95,17 +86,14 @@ async function simulateNetwork(updates, networkProfile) {
 
     } else if (networkProfile === 'OFFLINE_RECONNECT') {
 
-        // Temporary in-memory queue while the client is offline.
         const offlineQueue = [...updates];
 
         queuedUpdates = offlineQueue.length;
-
         reconnectDelayMs = 1000;
-        await wait(reconnectDelayMs);
 
+        await wait(reconnectDelayMs);
         simulatedNetworkLatencyMs += reconnectDelayMs;
 
-        // Deliver queued updates after reconnection.
         for (const update of offlineQueue) {
             const result = await transmitUpdate(update, true, 20);
 
@@ -114,6 +102,31 @@ async function simulateNetwork(updates, networkProfile) {
             if (result.delivered) {
                 deliveredUpdates.push(result.update);
                 queuedUpdates--;
+            }
+        }
+
+    } else if (networkProfile === 'PACKET_LOSS') {
+
+        const failedUpdateIndexes =
+            options.failedUpdateIndexes || [];
+
+        for (let i = 0; i < updates.length; i++) {
+            const update = updates[i];
+
+            const shouldFail = failedUpdateIndexes.includes(i);
+
+            const result = await transmitUpdate(
+                update,
+                !shouldFail,
+                100
+            );
+
+            simulatedNetworkLatencyMs += 100;
+
+            if (result.delivered) {
+                deliveredUpdates.push(result.update);
+            } else {
+                interruptedUpdates++;
             }
         }
 
