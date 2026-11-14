@@ -5,6 +5,7 @@ const pool = require('../db');
 
 const { resolveLWW } = require('../sync/lww');
 const { mergeFieldUpdates } = require('../sync/fieldMerge');
+const { simulateNetwork } = require('../sync/networkSimulator');
 
 const router = express.Router();
 
@@ -16,7 +17,7 @@ router.post('/compare', async (req, res) => {
         initialReport,
         updates,
         expectedFinalState
-    } = req.body;
+    } = req.body || {};
 
     // Validate the request
     if (
@@ -24,9 +25,13 @@ router.post('/compare', async (req, res) => {
         !datasetKey ||
         !['STABLE', 'INTERMITTENT', 'OFFLINE_RECONNECT'].includes(networkProfile) ||
         !initialReport ||
+        typeof initialReport !== 'object' ||
+        Array.isArray(initialReport) ||
         !Array.isArray(updates) ||
         updates.length === 0 ||
-        !expectedFinalState
+        !expectedFinalState ||
+        typeof expectedFinalState !== 'object' ||
+        Array.isArray(expectedFinalState)
     ) {
         return res.status(400).json({
             message: 'Invalid request. Check shelterId, datasetKey, networkProfile, initialReport, updates and expectedFinalState.'
@@ -52,7 +57,16 @@ router.post('/compare', async (req, res) => {
     let client;
 
     try {
-        // Run LWW and measure its processing time
+        // Step 1: Simulate network delivery
+        const networkResult = await simulateNetwork(
+            updates,
+            networkProfile
+        );
+
+        const deliveredUpdates = networkResult.deliveredUpdates;
+        const networkMetrics = networkResult.metrics;
+
+        // Step 2: Run LWW and measure algorithm processing time
         let lwwState = {
             clientId: 'SERVER_BASELINE',
             clientUpdatedAt: '1970-01-01T00:00:00.000Z',
@@ -61,13 +75,13 @@ router.post('/compare', async (req, res) => {
 
         const lwwStart = performance.now();
 
-        for (const update of updates) {
+        for (const update of deliveredUpdates) {
             lwwState = resolveLWW(lwwState, update);
         }
 
         const lwwLatency = performance.now() - lwwStart;
 
-        // Run Field-Level Merge and measure its processing time
+        // Step 3: Run Field-Level Merge
         let fieldMergeState = {
             values: { ...initialReport },
             metadata: {}
@@ -75,7 +89,7 @@ router.post('/compare', async (req, res) => {
 
         const mergeStart = performance.now();
 
-        for (const update of updates) {
+        for (const update of deliveredUpdates) {
             fieldMergeState = mergeFieldUpdates(
                 fieldMergeState,
                 update
@@ -84,10 +98,10 @@ router.post('/compare', async (req, res) => {
 
         const mergeLatency = performance.now() - mergeStart;
 
-        // Count fields updated by more than one client
+        // Step 4: Count fields updated by multiple clients
         const fieldUpdateCounts = {};
 
-        for (const update of updates) {
+        for (const update of deliveredUpdates) {
             for (const field of Object.keys(update.changedFields)) {
                 fieldUpdateCounts[field] =
                     (fieldUpdateCounts[field] || 0) + 1;
@@ -97,7 +111,7 @@ router.post('/compare', async (req, res) => {
         const conflictCount = Object.values(fieldUpdateCounts)
             .filter(count => count > 1).length;
 
-        // Count differences from the supplied ground truth
+        // Step 5: Count differences from expected final state
         function countDataLoss(actualState) {
             return Object.keys(expectedFinalState).filter(
                 field => actualState[field] !== expectedFinalState[field]
@@ -117,14 +131,14 @@ router.post('/compare', async (req, res) => {
             }
         ];
 
-        // Save all records in one database transaction
+        // Step 6: Save experiment data to PostgreSQL
         client = await pool.connect();
 
         try {
             await client.query('BEGIN');
 
-            // Save incoming updates once, not once per algorithm
-            for (const update of updates) {
+            // Save delivered updates once
+            for (const update of deliveredUpdates) {
                 await client.query(
                     `INSERT INTO report_updates
                     (shelter_id, dataset_key, client_id,
@@ -140,14 +154,19 @@ router.post('/compare', async (req, res) => {
                 );
             }
 
-            // Save one experiment run and result per algorithm
+            // Save one experiment run per algorithm
             for (const result of results) {
                 const run = await client.query(
                     `INSERT INTO sync_runs
-                    (dataset_key, algorithm, network_profile)
-                    VALUES ($1, $2, $3)
+                    (dataset_key, algorithm, network_profile, network_metrics)
+                    VALUES ($1, $2, $3, $4)
                     RETURNING id`,
-                    [datasetKey, result.algorithm, networkProfile]
+                    [
+                        datasetKey,
+                        result.algorithm,
+                        networkProfile,
+                        JSON.stringify(networkMetrics)
+                    ]
                 );
 
                 const runId = run.rows[0].id;
@@ -187,9 +206,12 @@ router.post('/compare', async (req, res) => {
             throw databaseError;
         }
 
+        // Step 7: Return algorithm and network metrics
         res.json({
             message: 'Synchronisation comparison completed and saved to PostgreSQL.',
-            updatesProcessed: updates.length,
+            networkMetrics,
+            updatesReceived: updates.length,
+            updatesProcessed: deliveredUpdates.length,
             conflictCount,
             results,
             fieldMetadata: fieldMergeState.metadata
@@ -211,3 +233,4 @@ router.post('/compare', async (req, res) => {
 });
 
 module.exports = router;
+ 
