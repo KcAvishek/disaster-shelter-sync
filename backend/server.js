@@ -6,18 +6,17 @@ const syncRoutes = require('./routes/syncRoutes');
 const app = express();
 const PORT = 5000;
 
-// Middleware: Allow the server to receive JSON data
 app.use(express.json());
 app.use('/api/sync', syncRoutes);
 
-// Home route: Check whether the API is running
+// API health check
 app.get('/', (req, res) => {
     res.json({
         message: 'Disaster Shelter Sync API is running'
     });
 });
 
-// Database route: Test PostgreSQL connection
+// PostgreSQL connection check
 app.get('/db-test', async (req, res) => {
     try {
         const result = await pool.query(
@@ -39,8 +38,7 @@ app.get('/db-test', async (req, res) => {
     }
 });
 
-// Get all shelter reports
-
+// Retrieve FEMA shelter records
 app.get('/fema-shelters', async (req, res) => {
     try {
         const result = await pool.query(
@@ -54,13 +52,14 @@ app.get('/fema-shelters', async (req, res) => {
         });
     } catch (error) {
         console.error('Error retrieving FEMA shelters:', error.message);
+
         res.status(500).json({
             message: 'Failed to retrieve FEMA shelter records'
         });
     }
 });
 
-// Get all experiment shelter reports
+// Retrieve operational shelter reports
 app.get('/shelters', async (req, res) => {
     try {
         const result = await pool.query(
@@ -81,7 +80,48 @@ app.get('/shelters', async (req, res) => {
     }
 });
 
-// Start the server
+// Retrieve historical synchronisation results
+app.get('/api/sync/results', async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT
+                sr.id AS run_id,
+                sr.dataset_key,
+                sr.algorithm,
+                sr.network_profile,
+                sr.started_at,
+                sr.completed_at,
+                sr.network_metrics,
+                r.shelter_id,
+                r.expected_final_state,
+                r.actual_final_state,
+                r.conflict_count,
+                r.data_loss_count,
+                r.sync_latency_ms
+            FROM sync_runs sr
+            INNER JOIN sync_results r
+                ON sr.id = r.sync_run_id
+            ORDER BY sr.id DESC
+        `);
+
+        res.json({
+            message: 'Synchronisation results retrieved successfully',
+            count: result.rows.length,
+            results: result.rows
+        });
+    } catch (error) {
+        console.error(
+            'Error retrieving synchronisation results:',
+            error.message
+        );
+
+        res.status(500).json({
+            message: 'Failed to retrieve synchronisation results'
+        });
+    }
+});
+
+// Start server
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
 });

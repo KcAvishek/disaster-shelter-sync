@@ -1,26 +1,28 @@
 
 import { useEffect, useState } from 'react'
 
-import { getFemaShelters } from '@/services/shelterService'
-
 import DashboardLayout from '@/components/layout/DashboardLayout'
-
 import OverviewPage from '@/features/overview/OverviewPage'
 import SheltersPage from '@/features/shelters/SheltersPage'
+import SynchronisationPage from '@/features/synchronisation/SynchronisationPage'
+import NetworkPage from '@/features/network/NetworkPage'
+import ResultsPage from '@/features/results/ResultsPage'
+
+import { getFemaShelters } from '@/services/shelterService'
 
 function App() {
   const [shelters, setShelters] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [error, setError] = useState('')
   const [activePage, setActivePage] = useState('Overview')
 
   useEffect(() => {
     async function loadShelters() {
       try {
-        const data = await getFemaShelters()
-        setShelters(data.shelters)
+        const response = await getFemaShelters()
+        setShelters(response.shelters || [])
       } catch (err) {
-        setError(err.message)
+        setError(err.message || 'Failed to load shelter records')
       } finally {
         setLoading(false)
       }
@@ -49,15 +51,21 @@ function App() {
           />
         )
 
+      case 'Synchronisation':
+        return <SynchronisationPage />
+
+      case 'Network Simulation':
+        return <NetworkPage />
+
+      case 'Results':
+        return <ResultsPage />
+
       default:
         return (
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight">
-              {activePage}
-            </h2>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              This section will be implemented next.
+          <div className="rounded-lg border p-6">
+            <h2 className="text-xl font-semibold">{activePage}</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              This section is being developed.
             </p>
           </div>
         )
