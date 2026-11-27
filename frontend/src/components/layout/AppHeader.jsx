@@ -7,7 +7,7 @@ function AppHeader({ activePage }) {
         <p className="text-xs text-muted-foreground">
           Disaster Shelter Synchronisation
         </p>
-      </div>
+      </div> 
     </header>
   )
 }
